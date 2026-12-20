@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
+import { Image, LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '../theme';
+import { API_BASE_URL } from '../api/client';
+import { colors, fonts } from '../theme';
 
 interface Props {
   jobNumber: string;
@@ -9,6 +10,11 @@ interface Props {
   // Cleaner's initials, e.g. F.G.
   initials: string;
   good: boolean;
+  // Not good, sent to reorder: NCM (Non Conforming Material, orange) instead
+  // of REPAIR, and INITIALS instead of CLEANER (it's Repairs' operator).
+  ncm?: boolean;
+  // Good, sent to Kroger (Cleaning): QC PASS with KROGER under it.
+  kroger?: boolean;
   // NO GOOD only: the defects as saved, e.g. "Shallow groove, Soft foam".
   defect?: string | null;
 }
@@ -23,16 +29,30 @@ const STATUS = {
   // The printed label is in Spanish (the app's screens stay in English).
   good: { border: '#2E9E44', text: '#0B5E1C', label: 'QC PASS' },
   noGood: { border: '#D32F2F', text: '#C00000', label: 'REPAIR' },
+  ncm: { border: '#EF6C00', text: '#E65100', label: 'NCM' },
 };
 
-// "Frida Gutierrez" -> "F.G" (first letter of each word, up to 3).
-export const initialsOf = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 3)
-    .map(word => word[0].toUpperCase())
-    .join('.');
+// KROGER under a Kroger panel's QC PASS box (same blue as the printed label).
+const KROGER_COLOR = '#0D47A1';
+
+// Cleaners whose label initials aren't the first letters of their name in
+// [Users] (by name, lowercase).
+const INITIALS_OVERRIDES: Record<string, string> = {
+  'amy livergood': 'A.D.L',
+};
+
+// "Frida Gutierrez" -> "F.G" (first letter of each word, up to 3), unless
+// INITIALS_OVERRIDES says otherwise.
+export const initialsOf = (name: string) => {
+  const words = name.split(/\s+/).filter(Boolean);
+  return (
+    INITIALS_OVERRIDES[words.join(' ').toLowerCase()] ??
+    words
+      .slice(0, 3)
+      .map(word => word[0].toUpperCase())
+      .join('.')
+  );
+};
 
 // On-screen preview of the 6" × 2" label to print after a Cleaning
 // inspection, in three columns: Job Number / Part Number / Cleaner, the
@@ -40,12 +60,12 @@ export const initialsOf = (name: string) =>
 // list. Drawn to scale: every size is in label inches (`inch` = the
 // preview's width / 6), everything inside a 0.2" safe margin. Same layout as
 // the reference PDF (Etiqueta-Panel-6x2).
-const LabelPreview: React.FC<Props> = ({ jobNumber, partNumber, initials, good, defect }) => {
+const LabelPreview: React.FC<Props> = ({ jobNumber, partNumber, initials, good, ncm = false, kroger = false, defect }) => {
   const [inch, setInch] = useState(0);
 
   const onLayout = (e: LayoutChangeEvent) => setInch(e.nativeEvent.layout.width / LABEL_W_IN);
 
-  const status = good ? STATUS.good : STATUS.noGood;
+  const status = good ? STATUS.good : ncm ? STATUS.ncm : STATUS.noGood;
   const defects = good ? [] : (defect ?? '').split(', ').map(d => d.trim()).filter(Boolean);
   const px = (inches: number) => inches * inch;
 
@@ -74,27 +94,58 @@ const LabelPreview: React.FC<Props> = ({ jobNumber, partNumber, initials, good, 
                 {partNumber}
               </Text>
               <View style={[styles.cleaner, { gap: px(0.05) }]}>
-                <Text style={caption}>CLEANER:</Text>
+                <Text style={caption}>{ncm ? 'INITIALS:' : 'CLEANER:'}</Text>
                 <Text style={[styles.value, { fontSize: px(0.23) }]}>{initials}</Text>
               </View>
             </View>
 
-            <View
-              style={[
-                styles.status,
-                {
-                  width: px(1.9),
-                  height: px(0.9),
-                  borderRadius: px(0.12),
-                  // No fill: just the coloured border and text.
-                  borderWidth: Math.max(1.5, px(0.03)),
-                  borderColor: status.border,
-                },
-              ]}
-            >
-              <Text style={[styles.statusText, { color: status.text, fontSize: px(0.27) }]} numberOfLines={1}>
-                {status.label}
-              </Text>
+            {/* QC PASS: the panel's DataMatrix in the centre, the same code the printed label carries. */}
+            {good && !ncm && (
+              <Image
+                source={{
+                  uri: `${API_BASE_URL}/cleaning/datamatrix?job=${encodeURIComponent(jobNumber)}&part=${encodeURIComponent(partNumber)}`,
+                }}
+                style={{ width: px(1.5), height: px(1.5) }}
+                resizeMode="contain"
+              />
+            )}
+
+            <View style={styles.statusColumn}>
+              <View
+                style={[
+                  styles.status,
+                  {
+                    // QC PASS (and Kroger) smaller: 1.5" x 0.65".
+                    width: px(good ? 1.5 : 1.9),
+                    height: px(good ? 0.65 : 0.9),
+                    borderRadius: px(0.12),
+                    // No fill: just the coloured border and text.
+                    borderWidth: Math.max(1.5, px(0.03)),
+                    borderColor: status.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.statusText, { color: status.text, fontSize: px(ncm ? 0.33 : good ? 0.22 : 0.27) }]} numberOfLines={1}>
+                  {status.label}
+                </Text>
+                {ncm && (
+                  <Text
+                    style={[styles.statusText, { color: status.text, fontSize: px(0.1), marginTop: px(0.03) }]}
+                    numberOfLines={1}
+                  >
+                    (NON CONFORMING MATERIAL)
+                  </Text>
+                )}
+              </View>
+              {/* Kroger: KROGER in blue under the box, outside it. */}
+              {good && kroger && (
+                <Text
+                  style={[styles.statusText, { color: KROGER_COLOR, fontSize: px(0.18), marginTop: px(0.02) }]}
+                  numberOfLines={1}
+                >
+                  KROGER
+                </Text>
+              )}
             </View>
 
             <View style={styles.defects}>
@@ -127,13 +178,16 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 17,
     color: colors.text,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   size: {
-    fontSize: 13,
+    fontSize: 14,
     color: colors.muted,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   label: {
     width: '100%',
@@ -151,39 +205,50 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   caption: {
-    fontWeight: '700',
     color: '#7A7A7A',
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   value: {
-    fontWeight: '700',
     color: '#000',
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   cleaner: {
     flexDirection: 'row',
     alignItems: 'baseline',
+  },
+  statusColumn: {
+    alignItems: 'center',
   },
   status: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   statusText: {
+    fontFamily: fonts.bold,
     fontWeight: '700',
   },
   defects: {
     flex: 1,
   },
   defectsTitle: {
-    fontWeight: '700',
     color: '#000',
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   bullet: {
     flexDirection: 'row',
   },
   defectText: {
     color: '#000',
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   defectItem: {
     flex: 1,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
 });
 

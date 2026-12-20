@@ -32,9 +32,29 @@ describe('parsePanelLabel', () => {
     });
   });
 
+  it('reads labels with a single dash before the panel', () => {
+    expect(parsePanelLabel('126-0343-TB-A-W01')).toEqual({
+      jobNumber: '126-0343-TB-A',
+      panel: 'W01',
+    });
+    expect(parsePanelLabel('126-0361-TB-C01')).toEqual({
+      jobNumber: '126-0361-TB',
+      panel: 'C01',
+    });
+    expect(parsePanelLabel('126-0447-ST-B1-W03-1')).toEqual({
+      jobNumber: '126-0447-ST-B1',
+      panel: 'W03',
+    });
+    expect(parsePanelLabel('25-0496-TB-17-F101')).toEqual({
+      jobNumber: '25-0496-TB-17',
+      panel: 'F101',
+    });
+  });
+
   it('rejects codes that are not panel labels', () => {
     expect(parsePanelLabel('https://example.com')).toBeNull();
-    expect(parsePanelLabel('126-0361-TB-C01')).toBeNull();
+    expect(parsePanelLabel('ABC-W01')).toBeNull();
+    expect(parsePanelLabel('126-0361-TB')).toBeNull();
     expect(parsePanelLabel('---C01')).toBeNull();
     expect(parsePanelLabel('126-0361-TB---')).toBeNull();
   });

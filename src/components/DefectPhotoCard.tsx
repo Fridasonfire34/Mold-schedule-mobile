@@ -4,7 +4,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 
 import { Card, Notice } from './ui';
 import ZoomableImage from './ZoomableImage';
-import { colors } from '../theme';
+import { colors, fonts } from '../theme';
 
 interface Props {
   uri: string;
@@ -60,15 +60,18 @@ const DefectPhotoCard: React.FC<Props> = ({ uri }) => {
 
 const styles = StyleSheet.create({
   title: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 21,
     color: colors.text,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   subtitle: {
     marginTop: 2,
     marginBottom: 10,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.muted,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   photo: {
     width: '100%',
@@ -98,7 +101,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: 'rgba(0,0,0,0.55)',
     color: colors.surface,
-    fontSize: 14,
+    fontSize: 15,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   close: {
     position: 'absolute',

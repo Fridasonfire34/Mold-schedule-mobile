@@ -19,14 +19,18 @@ import {
 import Icon from 'react-native-vector-icons/Ionicons';
 
 import { Card, Notice } from './ui';
-import DatePickerModal, { formatIsoDate } from './DatePickerModal';
+import DatePickerModal, { formatIsoDate, toIsoDate } from './DatePickerModal';
 import {
   RepairCase,
   RepairCaseStatus,
   fetchRepairLog,
   formatServerTime,
 } from '../api/repairs';
-import { colors } from '../theme';
+import LabelPrintModal, { LabelToPrint } from './LabelPrintModal';
+import { useReorderPrint } from './useReorderPrint';
+import { CleaningInspection, InspectionResult, fetchCleaningLog } from '../api/panels';
+import { dayReordersJob, reorderSheetJob } from '../print';
+import { colors, fonts } from '../theme';
 
 const STATUS_STYLE: Record<
   RepairCaseStatus,
@@ -45,30 +49,46 @@ const REORDER_COMPLETE_STYLE = {
   bg: '#E8F5E9',
 };
 
-const FILTERS: (RepairCaseStatus | null)[] = [
-  null,
-  'IN REPAIR',
-  'REPAIRED',
-  'REORDER',
-];
+// Cleaning's inspections: QC PASS (complete), Kroger (complete, gone to
+// Kroger) or sent to Repairs.
+const RESULT_STYLE: Record<InspectionResult, { label: string; fg: string; bg: string }> = {
+  GOOD: { label: 'Complete', fg: '#2E7D32', bg: '#E8F5E9' },
+  DEFECT: { label: 'Repair', fg: colors.orange, bg: colors.orangeSoft },
+  KROGER: { label: 'Kroger', fg: '#0D47A1', bg: '#E3F2FD' },
+};
+
+// CLEANING = Cleaning's inspections instead of the repair cases.
+type LogFilter = RepairCaseStatus | 'CLEANING' | null;
+
+const FILTERS: LogFilter[] = [null, 'IN REPAIR', 'REPAIRED', 'REORDER', 'CLEANING'];
 
 type Counts = Partial<Record<RepairCaseStatus, number>>;
+type CleaningCounts = Partial<Record<InspectionResult, number>>;
+
+type LogItem = RepairCase | CleaningInspection;
+const isInspection = (item: LogItem): item is CleaningInspection => 'result' in item;
 
 // "Mar 3, 2:15 PM · Frida Gutierrez"
 const when = (at: string | null, by: string | null) =>
   [formatServerTime(at), by].filter(Boolean).join(' · ');
 
-// The [Panel Repairs] log: newest first, filtered by status and by job or
-// part number, a page at a time (more load when scrolling near the end).
-// Pull down to refresh.
+// The [Panel Repairs] log — or, under Cleaning, Cleaning's inspections:
+// newest first, filtered by status and by job or part number, a page at a
+// time (more load when scrolling near the end). Pull down to refresh.
+// Tapping a row that carries a label (Complete / Repair, In repair) prints
+// that label again.
 const RepairLog: React.FC = () => {
-  const [status, setStatus] = useState<RepairCaseStatus | null>(null);
+  const [status, setStatus] = useState<LogFilter>(null);
+  const cleaning = status === 'CLEANING';
   const [search, setSearch] = useState('');
   // YYYY-MM-DD, or null for every day.
   const [date, setDate] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
-  const [cases, setCases] = useState<RepairCase[]>([]);
+  const [cases, setCases] = useState<LogItem[]>([]);
   const [counts, setCounts] = useState<Counts>({});
+  // Known once the Cleaning list was loaded.
+  const [cleaningCounts, setCleaningCounts] = useState<CleaningCounts | null>(null);
+  const [labelToPrint, setLabelToPrint] = useState<LabelToPrint | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The next page failed: the footer offers to try again.
@@ -81,19 +101,37 @@ const RepairLog: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   // Answers for filters that already changed are dropped.
   const requestId = useRef(0);
+  const fetchingMore = useRef(false);
 
   const query = useMemo(
     () => ({ status: status ?? undefined, search, date: date ?? undefined }),
     [status, search, date],
   );
 
+  // One page of whichever list is showing, from `offset`.
+  const fetchPage = useCallback(
+    async (offset?: number) => {
+      const { status: filter, ...rest } = query;
+      if (filter === 'CLEANING') {
+        const result = await fetchCleaningLog(rest, { offset });
+        if (result.status !== 'ok') return result;
+        if (result.counts) setCleaningCounts(result.counts);
+        return { status: 'ok' as const, items: result.inspections as LogItem[], hasMore: result.hasMore };
+      }
+      const result = await fetchRepairLog({ ...rest, status: filter }, { offset });
+      if (result.status !== 'ok') return result;
+      if (result.counts) setCounts(result.counts);
+      return { status: 'ok' as const, items: result.cases as LogItem[], hasMore: result.hasMore };
+    },
+    [query],
+  );
+
   const loadFirst = useCallback(async () => {
     const id = ++requestId.current;
-    const result = await fetchRepairLog(query);
+    const result = await fetchPage();
     if (id !== requestId.current) return;
     if (result.status === 'ok') {
-      setCases(result.cases);
-      setCounts(result.counts ?? {});
+      setCases(result.items);
       setHasMore(result.hasMore);
       setError(null);
       setMoreError(false);
@@ -101,7 +139,7 @@ const RepairLog: React.FC = () => {
       setError(result.message);
     }
     setLoading(false);
-  }, [query]);
+  }, [fetchPage]);
 
   // Waits for a pause in typing before searching.
   useEffect(() => {
@@ -111,15 +149,24 @@ const RepairLog: React.FC = () => {
   }, [loadFirst, search]);
 
   const fetchMore = async () => {
-    if (!hasMore || loading || loadingMore || refreshing) return;
+    // The ref, not just the state: the list can ask for more twice before
+    // re-rendering, and both would fetch the same page.
+    if (!hasMore || loading || loadingMore || refreshing || fetchingMore.current) return;
+    fetchingMore.current = true;
     const id = requestId.current;
     setMoreError(false);
     setLoadingMore(true);
-    const result = await fetchRepairLog(query, { offset: cases.length });
+    const result = await fetchPage(cases.length);
+    fetchingMore.current = false;
     setLoadingMore(false);
     if (id !== requestId.current) return;
     if (result.status === 'ok') {
-      setCases(prev => [...prev, ...result.cases]);
+      // Pages go by offset, so a row that moved up since the last page (a
+      // case resolved meanwhile) can come again: it's left out.
+      setCases(prev => {
+        const shown = new Set(prev.map(item => item.id));
+        return [...prev, ...result.items.filter(item => !shown.has(item.id))];
+      });
       setHasMore(result.hasMore);
     } else {
       setMoreError(true);
@@ -138,6 +185,24 @@ const RepairLog: React.FC = () => {
   };
 
   const total = Object.values(counts).reduce((sum, n) => sum + (n ?? 0), 0);
+  const cleaningTotal =
+    cleaningCounts && Object.values(cleaningCounts).reduce((sum, n) => sum + (n ?? 0), 0);
+
+  // Each row, which can open its label to print it again.
+  const renderItem = useCallback(
+    ({ item }: { item: LogItem }) =>
+      isInspection(item) ? (
+        <CleaningCard item={item} onPrintLabel={setLabelToPrint} />
+      ) : (
+        <CaseCard item={item} onPrintLabel={setLabelToPrint} />
+      ),
+    [],
+  );
+
+  // The list of every panel sent to reorder on the day picked (today when
+  // none is).
+  const dayPrint = useReorderPrint();
+  const printDay = () => dayPrint.print(dayReordersJob(date ?? toIsoDate(new Date())));
 
   const header = (
     <View style={styles.header}>
@@ -198,20 +263,52 @@ const RepairLog: React.FC = () => {
       <View style={styles.chips}>
         {FILTERS.map(filter => {
           const active = filter === status;
-          const n = filter ? counts[filter] ?? 0 : total;
+          const text =
+            filter === 'CLEANING'
+              ? `Cleaning${cleaningTotal != null ? ` (${cleaningTotal})` : ''}`
+              : `${filter ? STATUS_STYLE[filter].label : 'All'} (${filter ? counts[filter] ?? 0 : total})`;
           return (
             <Pressable
               key={filter ?? 'all'}
-              onPress={() => setStatus(filter)}
+              onPress={() => {
+                // The other list's rows don't fit this one's cards.
+                if (filter !== status) setCases([]);
+                setStatus(filter);
+              }}
               style={[styles.chip, active && styles.chipActive]}
             >
               <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                {filter ? STATUS_STYLE[filter].label : 'All'} ({n})
+                {text}
               </Text>
             </Pressable>
           );
         })}
       </View>
+
+      {!cleaning && (
+        <Pressable
+          onPress={printDay}
+          disabled={dayPrint.printing}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.printButton, pressed && styles.printPressed]}
+        >
+          {dayPrint.printing ? (
+            <ActivityIndicator color={colors.navy} />
+          ) : (
+            <Icon name="print-outline" size={18} color={colors.navy} />
+          )}
+          <Text style={styles.printText}>
+            {date ? `Print reorders of ${formatIsoDate(date)}` : "Print today's reorders"}
+          </Text>
+        </Pressable>
+      )}
+      {!cleaning && dayPrint.notice && (
+        <Notice
+          icon={dayPrint.notice.tone === 'good' ? 'checkmark-circle-outline' : 'alert-circle-outline'}
+          tone={dayPrint.notice.tone === 'danger' ? 'danger' : undefined}
+          text={dayPrint.notice.text}
+        />
+      )}
 
       {error !== null && !loading && (
         <Notice icon="cloud-offline-outline" text={error} />
@@ -242,7 +339,7 @@ const RepairLog: React.FC = () => {
       <FlatList
         data={loading ? [] : cases}
         keyExtractor={item => item.id}
-        renderItem={renderCase}
+        renderItem={renderItem}
         ListHeaderComponent={header}
         ListEmptyComponent={
           loading ? (
@@ -277,24 +374,133 @@ const RepairLog: React.FC = () => {
         }}
         onClose={() => setPicking(false)}
       />
+      {dayPrint.picker}
+      <LabelPrintModal label={labelToPrint} onClose={() => setLabelToPrint(null)} />
     </>
   );
 };
 
-const renderCase = ({ item }: { item: RepairCase }) => <CaseCard item={item} />;
+type OnPrintLabel = (label: LabelToPrint) => void;
 
-const CaseCard = memo<{ item: RepairCase }>(({ item }) => {
+// A card that opens its label to print again when tapped ("Print label" at
+// the bottom says so).
+const LabelCard: React.FC<{ onPress?: () => void; children: React.ReactNode }> = ({
+  onPress,
+  children,
+}) =>
+  onPress ? (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => pressed && styles.cardPressed}
+    >
+      <Card>
+        {children}
+        <View style={styles.labelHint}>
+          <Icon name="print-outline" size={18} color={colors.navy} />
+          <Text style={styles.printText}>Print label</Text>
+        </View>
+      </Card>
+    </Pressable>
+  ) : (
+    <Card>{children}</Card>
+  );
+
+// One of Cleaning's inspections: Complete (QC PASS label), Kroger (KROGER
+// label) or Repair (REPAIR label, with its defects).
+const CleaningCard = memo<{ item: CleaningInspection; onPrintLabel: OnPrintLabel }>(
+  ({ item, onPrintLabel }) => {
+    const look = RESULT_STYLE[item.result];
+    return (
+      <LabelCard
+        onPress={() =>
+          onPrintLabel({
+            jobNumber: item.jobNumber,
+            partNumber: item.partNumber,
+            good: item.result !== 'DEFECT',
+            kroger: item.result === 'KROGER',
+            defect: item.defect,
+            cleanerName: item.cleanerName,
+          })
+        }
+      >
+        <View style={styles.cardTop}>
+          <Text style={styles.cardTitle}>
+            {item.partNumber} <Text style={styles.cardJob}>· {item.jobNumber}</Text>
+          </Text>
+          <View style={[styles.badge, { backgroundColor: look.bg }]}>
+            <Text style={[styles.badgeText, { color: look.fg }]}>{look.label}</Text>
+          </View>
+        </View>
+        {item.moldName !== '' && <Text style={styles.mold}>{item.moldName}</Text>}
+        <Line label="Defect" value={item.defect} />
+        <Line label="Cleaned" value={when(item.at, item.cleanerName)} />
+      </LabelCard>
+    );
+  },
+);
+
+// A reorder row's defects for its label (one per line there, split on ', '):
+// several pieces come joined with '; ', and repeats are dropped.
+const ncmDefects = (defect: string | null) =>
+  defect
+    ? Array.from(new Set(defect.split(/;\s*|,\s+/).map(d => d.trim()).filter(Boolean))).join(', ')
+    : null;
+
+const CaseCard = memo<{ item: RepairCase; onPrintLabel: OnPrintLabel }>(({ item, onPrintLabel }) => {
   const look =
     item.status === 'REORDER' && item.reorderCompletedAt
       ? REORDER_COMPLETE_STYLE
       : STATUS_STYLE[item.status] ?? STATUS_STYLE.CANCELLED;
   const changed = item.finalDefect && item.finalDefect !== item.defect;
+  // Same-day reorders of this panel, added up in one row.
+  const qty = item.qty ?? 1;
+  const several = qty > 1;
+  // Still in repair: the piece carries Cleaning's REPAIR label. Repaired: the
+  // QC PASS label, signed by whoever repaired it. Reorder: the NCM label, with
+  // the defects as Repairs left them (several pieces: each one, once).
+  const { jobNumber, partNumber } = item;
+  const printLabel =
+    item.status === 'IN REPAIR' && jobNumber && partNumber
+      ? () =>
+          onPrintLabel({
+            jobNumber,
+            partNumber,
+            good: false,
+            defect: item.defect,
+            cleanerName: item.markedByName,
+          })
+      : item.status === 'REPAIRED' && jobNumber && partNumber
+      ? () =>
+          onPrintLabel({
+            jobNumber,
+            partNumber,
+            good: true,
+            defect: null,
+            cleanerName: item.resolvedByName,
+          })
+      : undefined;
+  // Reorder: its own buttons below (sheet | NCM label), not the whole card.
+  const printNcm =
+    item.status === 'REORDER' && jobNumber && partNumber
+      ? () =>
+          onPrintLabel({
+            jobNumber,
+            partNumber,
+            good: false,
+            ncm: true,
+            defect: ncmDefects(item.finalDefect ?? item.defect),
+            // Several pieces list every name: the label signs with the first.
+            cleanerName: item.resolvedByName?.split(', ')[0] ?? null,
+          })
+      : undefined;
   return (
-    <Card>
+    <LabelCard onPress={printLabel}>
       <View style={styles.cardTop}>
         <Text style={styles.cardTitle}>
           {item.partNumber}{' '}
           <Text style={styles.cardJob}>· {item.jobNumber}</Text>
+          {several && <Text style={styles.cardQty}>  ×{qty}</Text>}
         </Text>
         <View style={[styles.badge, { backgroundColor: look.bg }]}>
           <Text style={[styles.badgeText, { color: look.fg }]}>
@@ -304,8 +510,9 @@ const CaseCard = memo<{ item: RepairCase }>(({ item }) => {
       </View>
       {item.moldName !== '' && <Text style={styles.mold}>{item.moldName}</Text>}
 
-      <Line label="Defect" value={item.defect} />
-      <Line label="Marked" value={when(item.markedAt, item.markedByName)} />
+      {several && <Line label="Pieces" value={String(qty)} />}
+      <Line label={several ? 'Defects' : 'Defect'} value={item.defect} />
+      {!several && <Line label="Marked" value={when(item.markedAt, item.markedByName)} />}
       {changed && <Line label="Changed to" value={item.finalDefect} />}
       {item.resolvedAt && (
         <Line
@@ -321,17 +528,73 @@ const CaseCard = memo<{ item: RepairCase }>(({ item }) => {
       )}
       {item.status === 'REORDER' && (
         <Line
-          label="New piece"
+          label={several ? 'New pieces' : 'New piece'}
           value={
             item.reorderCompletedAt
               ? when(item.reorderCompletedAt, item.reorderCompletedByName)
+              : several
+              ? `${item.reorderCompletedQty ?? 0} of ${qty} completed`
               : 'Not completed yet'
           }
         />
       )}
-    </Card>
+      {item.status === 'REORDER' && <ReorderPrintButtons item={item} onPrintNcm={printNcm} />}
+    </LabelCard>
   );
 });
+
+// Print Reorder Sheet | Print NCM Label. The sheet is ONE for the row: every
+// piece of it (Qty = how many), on the server's reorder printer or one picked
+// when it's off. The NCM label opens its preview to print.
+const ReorderPrintButtons: React.FC<{ item: RepairCase; onPrintNcm?: () => void }> = ({
+  item,
+  onPrintNcm,
+}) => {
+  const { print: printSheet, printing, notice, picker } = useReorderPrint();
+  const print = () => printSheet(reorderSheetJob(item.caseIds ?? [item.id]));
+
+  return (
+    <View style={styles.printWrap}>
+      <View style={styles.printRow}>
+        <Pressable
+          onPress={print}
+          disabled={printing}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.printButton, styles.printHalf, pressed && styles.printPressed]}
+        >
+          {printing ? (
+            <ActivityIndicator color={colors.navy} />
+          ) : (
+            <Icon name="print-outline" size={18} color={colors.navy} />
+          )}
+          <Text style={[styles.printText, styles.printHalfText]} numberOfLines={1} adjustsFontSizeToFit>
+            {(item.qty ?? 1) > 1 ? `Print Reorder Sheet (${item.qty})` : 'Print Reorder Sheet'}
+          </Text>
+        </Pressable>
+        {onPrintNcm && (
+          <Pressable
+            onPress={onPrintNcm}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.printButton, styles.printHalf, pressed && styles.printPressed]}
+          >
+            <Icon name="pricetag-outline" size={18} color={colors.navy} />
+            <Text style={[styles.printText, styles.printHalfText]} numberOfLines={1} adjustsFontSizeToFit>
+              Print NCM Label
+            </Text>
+          </Pressable>
+        )}
+      </View>
+      {notice && (
+        <Notice
+          icon={notice.tone === 'good' ? 'checkmark-circle-outline' : 'alert-circle-outline'}
+          tone={notice.tone === 'danger' ? 'danger' : undefined}
+          text={notice.text}
+        />
+      )}
+      {picker}
+    </View>
+  );
+};
 
 const Line: React.FC<{ label: string; value: string | null }> = ({
   label,
@@ -359,6 +622,8 @@ const styles = StyleSheet.create({
   end: {
     textAlign: 'center',
     paddingVertical: 12,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   list: {
     gap: 12,
@@ -396,17 +661,22 @@ const styles = StyleSheet.create({
     borderColor: colors.navy,
   },
   dateText: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 17,
     color: colors.navy,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   dateTextActive: {
     color: colors.surface,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   searchInput: {
     flex: 1,
-    fontSize: 17,
+    fontSize: 18,
     color: colors.text,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   chips: {
     flexDirection: 'row',
@@ -426,22 +696,29 @@ const styles = StyleSheet.create({
     borderColor: colors.navy,
   },
   chipText: {
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 16,
     color: colors.text,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   chipTextActive: {
     color: colors.surface,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   note: {
-    fontSize: 13,
+    fontSize: 14,
     color: colors.muted,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   empty: {
     textAlign: 'center',
-    fontSize: 15,
+    fontSize: 16,
     color: colors.muted,
     paddingVertical: 24,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   cardTop: {
     flexDirection: 'row',
@@ -451,14 +728,22 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     flexShrink: 1,
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 21,
     color: colors.navy,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+  },
+  cardQty: {
+    fontSize: 19,
+    color: colors.danger,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   cardJob: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 17,
     color: colors.text,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   badge: {
     paddingHorizontal: 10,
@@ -466,14 +751,17 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   badgeText: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 14,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   mold: {
-    fontSize: 14,
+    fontSize: 15,
     color: colors.muted,
     marginTop: 2,
     marginBottom: 6,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   line: {
     flexDirection: 'row',
@@ -482,14 +770,67 @@ const styles = StyleSheet.create({
   },
   lineLabel: {
     width: 90,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.muted,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   lineValue: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 16,
     color: colors.text,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+  },
+  cardPressed: {
+    opacity: 0.7,
+  },
+  labelHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+  },
+  printWrap: {
+    marginTop: 10,
+    gap: 8,
+  },
+  printButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.navy,
+  },
+  printRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  printHalf: {
+    flex: 1,
+    paddingHorizontal: 10,
+    gap: 6,
+  },
+  printHalfText: {
+    flexShrink: 1,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
+  },
+  printPressed: {
+    backgroundColor: colors.navySoft,
+  },
+  printText: {
+    fontSize: 16,
+    color: colors.navy,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
 });
 

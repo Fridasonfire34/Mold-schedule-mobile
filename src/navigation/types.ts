@@ -7,6 +7,8 @@ export type RootStackParamList = {
   Cleaning: { operator: Operator };
   Accept: { operator: Operator };
   Repairs: { operator: Operator };
+  Reorders: { operator: Operator };
+  Jobs: { operator: Operator };
 };
 
 // The screen each process opens after signing in.
@@ -16,4 +18,5 @@ export const PROCESS_SCREEN = {
   ACCEPT: 'Accept',
   REPAIRS: 'Repairs',
   REORDERS: 'Repairs',
+  METAL: 'Reorders',
 } as const;

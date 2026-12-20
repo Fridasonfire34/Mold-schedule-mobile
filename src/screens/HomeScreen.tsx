@@ -4,13 +4,14 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Icon from 'react-native-vector-icons/Ionicons';
 
 import ProcessLayout from '../components/ProcessLayout';
+import { SpotTarget } from '../components/Spotlight';
 import { RootStackParamList } from '../navigation/types';
 import { cardShadow, colors, fonts } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
 const OPTIONS: {
-  screen: 'Cleaning' | 'Repairs';
+  screen: 'Cleaning' | 'Repairs' | 'Reorders' | 'Jobs';
   icon: string;
   title: string;
   hint: string;
@@ -28,10 +29,26 @@ const OPTIONS: {
   {
     screen: 'Repairs',
     icon: 'construct',
-    title: 'Repairs',
-    hint: 'Repaired or reorder panels. Repair & reorder log.',
+    title: 'Repairs & Cleaning Log',
+    hint: 'Repaired or reorder panels. Repair & cleaning log.',
     tint: colors.orange,
     soft: colors.orangeSoft,
+  },
+  {
+    screen: 'Reorders',
+    icon: 'refresh-circle',
+    title: 'Reorders',
+    hint: 'Reorders sent, and which ones Metal Room already ran.',
+    tint: colors.danger,
+    soft: '#FDECEA',
+  },
+  {
+    screen: 'Jobs',
+    icon: 'search',
+    title: 'Review missing panels',
+    hint: 'Look up a job: its panels and what is left to complete. Panels waiting for Cleaning.',
+    tint: '#740695',
+    soft: '#74069538',
   },
 ];
 
@@ -42,7 +59,7 @@ const HomeScreen: React.FC<Props> = ({ navigation, route }) => {
   const firstName = operator.name.split(/\s+/)[0];
 
   return (
-    <ProcessLayout title="Panel Tracking" operator={operator}>
+    <ProcessLayout title="Panel Tracking" operator={operator} tour="admin.home">
       <View style={styles.menu}>
         <View>
           <Text style={styles.hello}>Hi, {firstName}</Text>
@@ -50,24 +67,25 @@ const HomeScreen: React.FC<Props> = ({ navigation, route }) => {
         </View>
 
         {OPTIONS.map(option => (
-          <Pressable
-            key={option.screen}
-            onPress={() => navigation.navigate(option.screen, { operator })}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
-          >
-            <View style={[styles.accent, { backgroundColor: option.tint }]} />
-            <View style={[styles.iconRing, { backgroundColor: option.soft }]}>
-              <Icon name={option.icon} size={40} color={option.tint} />
-            </View>
-            <View style={styles.texts}>
-              <Text style={[styles.title, { color: option.tint }]}>{option.title}</Text>
-              <Text style={styles.hint}>{option.hint}</Text>
-            </View>
-            <View style={[styles.arrow, { backgroundColor: option.tint }]}>
-              <Icon name="arrow-forward" size={22} color={colors.surface} />
-            </View>
-          </Pressable>
+          <SpotTarget key={option.screen} id={`home.${option.screen}`} style={styles.tileSlot}>
+            <Pressable
+              onPress={() => navigation.navigate(option.screen, { operator })}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+            >
+              <View style={[styles.accent, { backgroundColor: option.tint }]} />
+              <View style={[styles.iconRing, { backgroundColor: option.soft }]}>
+                <Icon name={option.icon} size={40} color={option.tint} />
+              </View>
+              <View style={styles.texts}>
+                <Text style={[styles.title, { color: option.tint }]}>{option.title}</Text>
+                <Text style={styles.hint}>{option.hint}</Text>
+              </View>
+              <View style={[styles.arrow, { backgroundColor: option.tint }]}>
+                <Icon name="arrow-forward" size={22} color={colors.surface} />
+              </View>
+            </Pressable>
+          </SpotTarget>
         ))}
       </View>
     </ProcessLayout>
@@ -82,17 +100,22 @@ const styles = StyleSheet.create({
   },
   hello: {
     fontFamily: fonts.title,
-    fontSize: 28,
+    fontSize: 29,
     color: colors.navy,
   },
   sub: {
     marginTop: 6,
-    fontSize: 16,
+    fontSize: 17,
     color: colors.muted,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
+  },
+  tileSlot: {
+    flex: 1,
+    maxHeight: 220,
   },
   tile: {
     flex: 1,
-    maxHeight: 220,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 20,
@@ -129,12 +152,15 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   title: {
-    fontSize: 26,
-    fontWeight: '800',
+    fontSize: 27,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   hint: {
-    fontSize: 15,
+    fontSize: 16,
     color: colors.muted,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   arrow: {
     width: 46,

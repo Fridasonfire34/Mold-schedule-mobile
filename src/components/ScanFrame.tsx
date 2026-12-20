@@ -14,7 +14,10 @@ import {
 import { Camera, CameraType } from 'react-native-camera-kit';
 import Icon from 'react-native-vector-icons/Ionicons';
 
-import { colors } from '../theme';
+import ManualLabelModal from './ManualLabelModal';
+import { useTipShowing } from './Spotlight';
+import { PanelLabel } from '../labels';
+import { colors, fonts } from '../theme';
 
 export interface ScannedCode {
   value: string;
@@ -36,6 +39,8 @@ const INSET = 16;
 const LINE_MARGIN = 12;
 // One trip of the line from top to bottom.
 const SWEEP_MS = 1800;
+// With nothing read for this long, it offers to type the label instead.
+const MANUAL_AFTER_MS = 6000;
 
 type Permission = 'checking' | 'granted' | 'denied' | 'blocked';
 
@@ -51,12 +56,27 @@ async function requestCamera(): Promise<Permission> {
 
 // The scan area of a process screen: operators just point the phone at a
 // label, there is no button to press first. It reports the first code it
-// reads; the screen then swaps it out for the result.
+// reads; the screen then swaps it out for the result. If nothing is read in
+// 6 seconds (a damaged or covered code), it asks for the Job Number and
+// Part Number instead and reports them as a label (`<Job>---<Part>`).
 const ScanFrame: React.FC<Props> = ({ hint, onScan }) => {
   const [permission, setPermission] = useState<Permission>('checking');
   const [targetHeight, setTargetHeight] = useState(0);
   const reported = useRef(false);
   const sweep = useRef(new Animated.Value(0)).current;
+  const [manualOpen, setManualOpen] = useState(false);
+  // A tour tip is up: the clock waits for it to close.
+  const tipShowing = useTipShowing();
+
+  // 6 seconds of camera with no code read (counted again after Keep
+  // scanning, or after a tip closes) opens the typing modal.
+  useEffect(() => {
+    if (permission !== 'granted' || manualOpen || tipShowing) return;
+    const timer = setTimeout(() => {
+      if (!reported.current) setManualOpen(true);
+    }, MANUAL_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [permission, manualOpen, tipShowing]);
 
   // The line sweeps up and down while the camera is looking for a code.
   useEffect(() => {
@@ -112,6 +132,13 @@ const ScanFrame: React.FC<Props> = ({ hint, onScan }) => {
     [onScan],
   );
 
+  const searchTyped = (label: PanelLabel) => {
+    setManualOpen(false);
+    if (reported.current) return;
+    reported.current = true;
+    onScan({ value: `${label.jobNumber}---${label.panel}`, format: 'MANUAL' });
+  };
+
   const askAgain = async () => {
     if (permission === 'blocked') {
       Linking.openSettings();
@@ -149,6 +176,12 @@ const ScanFrame: React.FC<Props> = ({ hint, onScan }) => {
           </Pressable>
         </View>
       ) : null}
+
+      <ManualLabelModal
+        visible={manualOpen}
+        onSearch={searchTyped}
+        onKeepScanning={() => setManualOpen(false)}
+      />
 
       {permission === 'granted' && (
         <>
@@ -241,10 +274,11 @@ const styles = StyleSheet.create({
     right: 0,
     textAlign: 'center',
     color: colors.surface,
-    fontSize: 17,
-    fontWeight: '600',
+    fontSize: 18,
     textShadowColor: 'rgba(0,0,0,0.8)',
     textShadowRadius: 4,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   noCamera: {
     alignItems: 'center',
@@ -253,8 +287,10 @@ const styles = StyleSheet.create({
   },
   noCameraText: {
     color: colors.surface,
-    fontSize: 16,
+    fontSize: 17,
     textAlign: 'center',
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   allowButton: {
     marginTop: 4,
@@ -269,9 +305,10 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   allowText: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
     color: colors.navy,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
 });
 

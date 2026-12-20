@@ -12,6 +12,8 @@ import HomeScreen from './src/screens/HomeScreen';
 import CleaningScreen from './src/screens/CleaningScreen';
 import AcceptScreen from './src/screens/AcceptScreen';
 import RepairsScreen from './src/screens/RepairsScreen';
+import ReordersScreen from './src/screens/ReordersScreen';
+import JobsScreen from './src/screens/JobsScreen';
 import { colors } from './src/theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -60,6 +62,12 @@ const App: React.FC = () => {
             component={RepairsScreen}
             initialParams={sessionParams}
           />
+          <Stack.Screen
+            name="Reorders"
+            component={ReordersScreen}
+            initialParams={sessionParams}
+          />
+          <Stack.Screen name="Jobs" component={JobsScreen} initialParams={sessionParams} />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>

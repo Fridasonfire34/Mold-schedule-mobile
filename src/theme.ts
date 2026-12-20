@@ -18,6 +18,9 @@ export const colors = {
 
 export const fonts = {
   title: 'LibreBaskerville-Regular',
+  thin: 'DMSans-VariableFont_opsz,wght',
+  regular: 'DMSans-VariableFont_opsz,wght',
+  bold: 'DMSans-VariableFont_opsz,wght',
 };
 
 export const cardShadow = {

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 
-import { cardShadow, colors } from '../theme';
+import { cardShadow, colors, fonts } from '../theme';
 
 interface Props {
   visible: boolean;
@@ -188,9 +188,10 @@ const styles = StyleSheet.create({
     opacity: 0.3,
   },
   monthTitle: {
-    fontSize: 19,
-    fontWeight: '800',
+    fontSize: 20,
     color: colors.navy,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   week: {
     flexDirection: 'row',
@@ -199,9 +200,10 @@ const styles = StyleSheet.create({
   weekday: {
     flex: 1,
     textAlign: 'center',
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 14,
     color: colors.muted,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   grid: {
     flexDirection: 'row',
@@ -229,20 +231,26 @@ const styles = StyleSheet.create({
     borderColor: colors.navy,
   },
   dayText: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 17,
     color: colors.text,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   todayText: {
     color: colors.orange,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   selectedText: {
     color: colors.surface,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   futureText: {
     color: colors.faint,
     opacity: 0.5,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   footer: {
     flexDirection: 'row',
@@ -250,14 +258,16 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   footerLink: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
     color: colors.navy,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   footerMuted: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 17,
     color: colors.muted,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
 });
 

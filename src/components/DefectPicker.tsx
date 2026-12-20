@@ -10,7 +10,7 @@ import {
   sortDefectTypes,
 } from '../api/panels';
 import { DefectSelection } from '../api/repairs';
-import { colors } from '../theme';
+import { colors, fonts } from '../theme';
 
 interface Props {
   value: DefectSelection;
@@ -195,20 +195,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   label: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 14,
     color: colors.muted,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   value: {
     marginTop: 2,
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 21,
     color: colors.danger,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   valueEmpty: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 17,
     color: colors.muted,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   inlineLoading: {
     alignSelf: 'flex-start',
@@ -227,9 +230,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.navySoft,
   },
   changeText: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 16,
     color: colors.navy,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   list: {
     marginTop: 12,
@@ -252,10 +256,13 @@ const styles = StyleSheet.create({
   },
   optionText: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 17,
     color: colors.text,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   optionTextActive: {
+    fontFamily: fonts.bold,
     fontWeight: '700',
   },
   note: {
@@ -266,7 +273,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.field,
     padding: 12,
-    fontSize: 16,
+    fontSize: 17,
     color: colors.text,
   },
   addRow: {
@@ -274,9 +281,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   addHint: {
-    fontSize: 13,
+    fontSize: 14,
     color: colors.muted,
     textAlign: 'center',
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
 });
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '../theme';
+import { colors, fonts } from '../theme';
 
 interface Props {
   jobNumber: string;
@@ -63,19 +63,23 @@ const styles = StyleSheet.create({
   },
   label: {
     width: LABEL_WIDTH,
-    fontSize: 15,
+    fontSize: 16,
     color: colors.muted,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   big: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 21,
     color: colors.navy,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   value: {
     flex: 1,
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: 21,
     color: colors.text,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   panelValues: {
     flex: 1,
@@ -86,14 +90,16 @@ const styles = StyleSheet.create({
     rowGap: 2,
   },
   measure: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: 21,
     color: colors.text,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   measureLabel: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
     color: colors.muted,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
 });
 

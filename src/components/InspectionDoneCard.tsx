@@ -3,10 +3,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 
 import { Card, Divider, GOOD_COLOR, Row } from './ui';
-import { colors } from '../theme';
+import { InspectionResult } from '../api/panels';
+import { colors, fonts } from '../theme';
 
 interface Props {
-  result: 'GOOD' | 'DEFECT';
+  result: InspectionResult;
   defect: string | null;
   photoSaved: boolean;
   jobNumber: string;
@@ -27,7 +28,8 @@ const InspectionDoneCard: React.FC<Props> = ({
   assignedUnits,
   completeUnits,
 }) => {
-  const good = result === 'GOOD';
+  // KROGER is complete too.
+  const good = result !== 'DEFECT';
   const tint = good ? GOOD_COLOR : colors.danger;
 
   return (
@@ -38,7 +40,7 @@ const InspectionDoneCard: React.FC<Props> = ({
         </View>
         <View style={styles.texts}>
           <Text style={[styles.title, { color: tint }]}>
-            {good ? 'Panel complete' : 'Complete · sent to Repairs'}
+            {result === 'KROGER' ? 'Complete · Kroger' : good ? 'Panel complete' : 'Complete · sent to Repairs'}
           </Text>
           <Text style={styles.subtitle}>
             {good ? 'Saved in Mold Schedule.' : defect ?? 'Defect saved.'}
@@ -85,18 +87,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: 22,
-    fontWeight: '800',
+    fontSize: 23,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   subtitle: {
     marginTop: 2,
-    fontSize: 15,
+    fontSize: 16,
     color: colors.muted,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   hint: {
     marginTop: 10,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.muted,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
 });
 

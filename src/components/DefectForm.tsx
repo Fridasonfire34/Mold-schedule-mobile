@@ -12,13 +12,14 @@ import { launchCamera } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/Ionicons';
 
 import { BigButton, Card, Notice } from './ui';
+import { SpotTarget } from './Spotlight';
 import {
   DefectType,
   addDefectType,
   fetchDefectTypes,
   sortDefectTypes,
 } from '../api/panels';
-import { colors } from '../theme';
+import { colors, fonts } from '../theme';
 
 interface Props {
   saving: boolean;
@@ -107,68 +108,70 @@ const DefectForm: React.FC<Props> = ({ saving, onSubmit, onCancel }) => {
 
   return (
     <View style={styles.wrap}>
-      <Card>
-        <Text style={styles.title}>What's wrong with it?</Text>
-        <Text style={styles.subtitle}>Check every defect it has</Text>
+      <SpotTarget id="cleaning.defects">
+        <Card>
+          <Text style={styles.title}>What's wrong with it?</Text>
+          <Text style={styles.subtitle}>Check every defect it has</Text>
 
-        {loadError ? (
-          <Notice icon="cloud-offline-outline" text="Could not load the defect list." />
-        ) : !types ? (
-          <ActivityIndicator color={colors.navy} style={styles.loading} />
-        ) : (
-          <View style={styles.options}>
-            {types.map(type => {
-              const active = selected.some(t => t.id === type.id);
-              return (
-                <Pressable
-                  key={type.id}
-                  onPress={() => toggle(type)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: active }}
-                  style={[styles.option, active && styles.optionActive]}
-                >
-                  <Icon
-                    name={active ? 'checkbox' : 'square-outline'}
-                    size={22}
-                    color={active ? colors.danger : colors.faint}
-                  />
-                  <Text style={[styles.optionText, active && styles.optionTextActive]}>
-                    {type.requiresNote ? `${type.name} - specify below` : type.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
+          {loadError ? (
+            <Notice icon="cloud-offline-outline" text="Could not load the defect list." />
+          ) : !types ? (
+            <ActivityIndicator color={colors.navy} style={styles.loading} />
+          ) : (
+            <View style={styles.options}>
+              {types.map(type => {
+                const active = selected.some(t => t.id === type.id);
+                return (
+                  <Pressable
+                    key={type.id}
+                    onPress={() => toggle(type)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: active }}
+                    style={[styles.option, active && styles.optionActive]}
+                  >
+                    <Icon
+                      name={active ? 'checkbox' : 'square-outline'}
+                      size={22}
+                      color={active ? colors.danger : colors.faint}
+                    />
+                    <Text style={[styles.optionText, active && styles.optionTextActive]}>
+                      {type.requiresNote ? `${type.name} - specify below` : type.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
 
-        {needsNote && (
-          <TextInput
-            style={styles.note}
-            value={note}
-            onChangeText={setNote}
-            placeholder="Describe the defect"
-            placeholderTextColor={colors.faint}
-            maxLength={100}
-            autoFocus
-          />
-        )}
-        {needsNote && (
-          <View style={styles.addRow}>
-            <BigButton
-              label="Add to the list"
-              icon="add-circle-outline"
-              variant="outline"
-              loading={adding}
-              disabled={saving || note.trim().length === 0}
-              onPress={addToList}
+          {needsNote && (
+            <TextInput
+              style={styles.note}
+              value={note}
+              onChangeText={setNote}
+              placeholder="Describe the defect"
+              placeholderTextColor={colors.faint}
+              maxLength={100}
+              autoFocus
             />
-            <Text style={styles.addHint}>
-              Saves this defect so it shows up in the list from now on.
-            </Text>
-            {addError ? <Notice icon="alert-circle-outline" text={addError} /> : null}
-          </View>
-        )}
-      </Card>
+          )}
+          {needsNote && (
+            <View style={styles.addRow}>
+              <BigButton
+                label="Add to the list"
+                icon="add-circle-outline"
+                variant="outline"
+                loading={adding}
+                disabled={saving || note.trim().length === 0}
+                onPress={addToList}
+              />
+              <Text style={styles.addHint}>
+                Saves this defect so it shows up in the list from now on.
+              </Text>
+              {addError ? <Notice icon="alert-circle-outline" text={addError} /> : null}
+            </View>
+          )}
+        </Card>
+      </SpotTarget>
 
       {selected.length > 0 && (
         <Card>
@@ -199,15 +202,17 @@ const DefectForm: React.FC<Props> = ({ saving, onSubmit, onCancel }) => {
         </Card>
       )}
 
-      <BigButton
-        label={selected.length > 1 ? `Save ${selected.length} defects` : "Save defect"}
-        icon="alert-circle"
-        variant="defect"
-        disabled={!canSubmit}
-        loading={saving}
-        onPress={() => onSubmit(selected.map(t => t.id), note.trim(), photo?.base64 ?? null)}
-      />
-      <BigButton label="Back" icon="arrow-back" variant="outline" onPress={onCancel} disabled={saving} />
+      <SpotTarget id="cleaning.saveDefect" style={styles.wrap}>
+        <BigButton
+          label={selected.length > 1 ? `Save ${selected.length} defects` : "Save defect"}
+          icon="alert-circle"
+          variant="defect"
+          disabled={!canSubmit}
+          loading={saving}
+          onPress={() => onSubmit(selected.map(t => t.id), note.trim(), photo?.base64 ?? null)}
+        />
+        <BigButton label="Back" icon="arrow-back" variant="outline" onPress={onCancel} disabled={saving} />
+      </SpotTarget>
     </View>
   );
 };
@@ -217,15 +222,18 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 21,
     color: colors.text,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   subtitle: {
     marginTop: 2,
     marginBottom: 10,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.muted,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   loading: {
     marginVertical: 20,
@@ -250,10 +258,13 @@ const styles = StyleSheet.create({
   },
   optionText: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 17,
     color: colors.text,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   optionTextActive: {
+    fontFamily: fonts.bold,
     fontWeight: '700',
   },
   note: {
@@ -264,18 +275,22 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.field,
     padding: 12,
-    fontSize: 16,
+    fontSize: 17,
     color: colors.text,
     textAlignVertical: 'top',
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   addRow: {
     marginTop: 10,
     gap: 8,
   },
   addHint: {
-    fontSize: 13,
+    fontSize: 14,
     color: colors.muted,
     textAlign: 'center',
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   photoWrap: {
     gap: 10,

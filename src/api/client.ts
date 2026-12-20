@@ -17,14 +17,23 @@ import { Platform } from 'react-native';
 const isAndroidEmulator =
   Platform.OS === 'android' &&
   /sdk_gphone|generic|emulator/i.test(String(Platform.constants.Fingerprint ?? ''));
-const DEV_SERVER = isAndroidEmulator ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
 const SERVERS = {
   testPc: 'http://192.168.15.155:3000',
   plant: 'http://192.168.15.167:3000',
+  // This PC's `yarn dev` server, as the Android emulator reaches it.
+  emulator: 'http://10.0.2.2:3000',
 };
-const RELEASE_SERVER = SERVERS.testPc; // SERVERS.plant for the plant
+// Debug builds (`yarn android`) on the plant server too; back to SERVERS.testPc
+// to work against the development PC.
+// TEMPORARY: debug builds use this PC's server (testPc) to test the new jobs endpoints. Back to SERVERS.plant when done.
+const DEV_SERVER = SERVERS.testPc;
+const RELEASE_SERVER = SERVERS.plant; // SERVERS.plant before handing the APK to the plant
 
-export const API_BASE_URL = `${__DEV__ ? DEV_SERVER : RELEASE_SERVER}/api-mobile/molds`;
+// The emulator always talks to this PC's local server (debug or release);
+// real tablets go by DEV_SERVER / RELEASE_SERVER.
+export const API_BASE_URL = `${
+  isAndroidEmulator ? SERVERS.emulator : __DEV__ ? DEV_SERVER : RELEASE_SERVER
+}/api-mobile/molds`;
 
 const api = axios.create({
   baseURL: API_BASE_URL,

@@ -2,7 +2,7 @@ import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 
-import { cardShadow, colors } from '../theme';
+import { cardShadow, colors, fonts } from '../theme';
 
 // Small building blocks shared by the scan result screens.
 
@@ -44,6 +44,10 @@ interface ButtonProps {
   variant?: 'primary' | 'good' | 'defect' | 'outline';
   disabled?: boolean;
   loading?: boolean;
+  // A taller box with the icon over the label (Good / Defect side by side).
+  tall?: boolean;
+  // A smaller second line under the label, e.g. (Repaired).
+  sublabel?: string;
 }
 
 export const BigButton: React.FC<ButtonProps> = ({
@@ -53,6 +57,8 @@ export const BigButton: React.FC<ButtonProps> = ({
   variant = 'primary',
   disabled,
   loading,
+  tall,
+  sublabel,
 }) => {
   const outline = variant === 'outline';
   const fg = outline ? colors.navy : colors.surface;
@@ -63,6 +69,7 @@ export const BigButton: React.FC<ButtonProps> = ({
       accessibilityRole="button"
       style={({ pressed }) => [
         styles.button,
+        tall && styles.buttonTall,
         variant === 'good' && styles.buttonGood,
         variant === 'defect' && styles.buttonDefect,
         outline && styles.buttonOutline,
@@ -74,8 +81,15 @@ export const BigButton: React.FC<ButtonProps> = ({
         <ActivityIndicator color={fg} />
       ) : (
         <>
-          <Icon name={icon} size={24} color={fg} />
-          <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
+          <Icon name={icon} size={tall ? 34 : 24} color={fg} />
+          {sublabel ? (
+            <View style={styles.buttonLabels}>
+              <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
+              <Text style={[styles.buttonSublabel, { color: fg }]}>{sublabel}</Text>
+            </View>
+          ) : (
+            <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
+          )}
         </>
       )}
     </Pressable>
@@ -106,20 +120,24 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   rowLabel: {
-    fontSize: 15,
+    fontSize: 16,
     color: colors.muted,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   rowValue: {
     flexShrink: 1,
     textAlign: 'right',
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
     color: colors.text,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   rowValueBig: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 21,
     color: colors.navy,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   notice: {
     flexDirection: 'row',
@@ -134,8 +152,9 @@ const styles = StyleSheet.create({
   },
   noticeText: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 16,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   button: {
     height: 60,
@@ -145,6 +164,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.navy,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  buttonTall: {
+    height: 104,
+    paddingHorizontal: 8,
+    flexDirection: 'column',
+    gap: 6,
   },
   buttonGood: {
     backgroundColor: GOOD_COLOR,
@@ -164,7 +189,18 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   buttonText: {
-    fontSize: 18,
+    fontSize: 19,
+    textAlign: 'center',
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+  },
+  buttonLabels: {
+    alignItems: 'center',
+  },
+  buttonSublabel: {
+    fontSize: 15,
+    opacity: 0.9,
+    fontFamily: fonts.bold,
     fontWeight: '700',
   },
 });

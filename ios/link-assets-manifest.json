@@ -1,0 +1,25 @@
+{
+  "migIndex": 1,
+  "data": [
+    {
+      "path": "src/assets/fonts/DMSans-VariableFont_opsz,wght.ttf",
+      "sha1": "d7387fc4b5713d385a47305ec75791dde6e693af"
+    },
+    {
+      "path": "src/assets/fonts/Gayathri-Bold.ttf",
+      "sha1": "f763b547a89f845e56cdc3177bec4c56eff92b5d"
+    },
+    {
+      "path": "src/assets/fonts/Gayathri-Regular.ttf",
+      "sha1": "6a162c214e2c06f3cfbbae9b435c85654ad90d0e"
+    },
+    {
+      "path": "src/assets/fonts/Gayathri-Thin.ttf",
+      "sha1": "05ae10309293547f9cb14f2396ee8dab07744c24"
+    },
+    {
+      "path": "src/assets/fonts/LibreBaskerville-Regular.ttf",
+      "sha1": "9f64c682695f51c125c27577527377a6fc2e025c"
+    }
+  ]
+}

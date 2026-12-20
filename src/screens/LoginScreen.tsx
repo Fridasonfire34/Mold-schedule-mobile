@@ -19,7 +19,7 @@ import { colors, fonts } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
-// The code is the operator's [Users] ID, which can be any length.
+// The code is the operator's [Users] password (numbers only), shown as dots.
 const MAX_LENGTH = 10;
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'delete', '0', 'enter'];
 
@@ -82,11 +82,11 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
       </View>
 
       <View style={styles.middle}>
-        <Text style={styles.prompt}>Enter your ID</Text>
+        <Text style={styles.prompt}>Enter your code</Text>
 
         <View style={[styles.codeBox, code !== '' && styles.codeBoxFilled]}>
           <Text style={[styles.codeText, !code && styles.codePlaceholder]}>
-            {code || 'ID'}
+            {code ? '•'.repeat(code.length) : 'Code'}
           </Text>
         </View>
 
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   },
   title: {
     marginTop: 14,
-    fontSize: 24,
+    fontSize: 25,
     color: colors.navy,
     fontFamily: fonts.title,
   },
@@ -164,9 +164,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
   },
   prompt: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
     color: colors.navy,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   codeBox: {
     minWidth: 220,
@@ -181,13 +182,16 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.navy,
   },
   codeText: {
-    fontSize: 34,
-    fontWeight: '800',
+    fontSize: 35,
     letterSpacing: 6,
     color: colors.navy,
+    fontFamily: fonts.thin,
+    fontWeight: '100',
   },
   codePlaceholder: {
     color: colors.border,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   status: {
     minHeight: 56,
@@ -205,9 +209,10 @@ const styles = StyleSheet.create({
   },
   errorText: {
     flexShrink: 1,
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 16,
     color: colors.danger,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   keypad: {
     flexDirection: 'row',
@@ -238,9 +243,10 @@ const styles = StyleSheet.create({
     borderColor: colors.navy,
   },
   keyText: {
-    fontSize: 26,
-    fontWeight: '600',
+    fontSize: 27,
     color: colors.navy,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   footer: {
     flexDirection: 'row',
@@ -250,8 +256,10 @@ const styles = StyleSheet.create({
     paddingVertical: 22,
   },
   footerText: {
-    fontSize: 12,
+    fontSize: 13,
     color: colors.faint,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
 });
 

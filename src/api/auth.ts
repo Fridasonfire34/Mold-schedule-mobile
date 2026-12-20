@@ -2,8 +2,9 @@ import axios from 'axios';
 import api from './client';
 
 // See tafco-main src/lib/mobileAccess.ts: ADMIN picks any process on the Home
-// screen; REORDERS is Repairs limited to sending panels to reorder.
-export type Process = 'ADMIN' | 'CLEANING' | 'ACCEPT' | 'REPAIRS' | 'REORDERS';
+// screen; REORDERS is Repairs limited to sending panels to reorder; METAL
+// (Metal Room) marks reorders as ran on the Reorders list.
+export type Process = 'ADMIN' | 'CLEANING' | 'ACCEPT' | 'REPAIRS' | 'REORDERS' | 'METAL';
 
 export interface Operator {
   id: number;

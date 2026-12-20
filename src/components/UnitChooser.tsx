@@ -4,7 +4,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 
 import { Card } from './ui';
 import { RepairUnit, defectPhotoUrl, formatServerTime } from '../api/repairs';
-import { colors } from '../theme';
+import { colors, fonts } from '../theme';
 
 interface Props {
   jobNumber: string;
@@ -63,15 +63,18 @@ const UnitChooser: React.FC<Props> = ({ jobNumber, panel, units, onPick }) => (
 
 const styles = StyleSheet.create({
   title: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 21,
     color: colors.text,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   subtitle: {
     marginTop: 2,
     marginBottom: 10,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.muted,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   list: {
     gap: 8,
@@ -104,8 +107,10 @@ const styles = StyleSheet.create({
   },
   noPhotoText: {
     marginTop: 2,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.faint,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   texts: {
     flex: 1,
@@ -113,15 +118,20 @@ const styles = StyleSheet.create({
   },
   piece: {
     color: colors.navy,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   defect: {
-    fontSize: 17,
-    fontWeight: '800',
+    fontSize: 18,
     color: colors.danger,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   meta: {
-    fontSize: 13,
+    fontSize: 14,
     color: colors.muted,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
 });
 

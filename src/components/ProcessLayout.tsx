@@ -11,12 +11,19 @@ import Icon from 'react-native-vector-icons/Ionicons';
 
 import { Operator } from '../api/auth';
 import LogoutButton from './LogoutButton';
-import { colors } from '../theme';
+import { ScreenChapter, SpotTarget, SpotlightProvider, TourHelpButton } from './Spotlight';
+import { ChapterId } from '../tour';
+import { colors, fonts } from '../theme';
 
 interface Props {
   title: string;
   operator: Operator;
   children: React.ReactNode;
+  // Tips for the whole screen, shown the first time (see tour.ts); the
+  // screen's own steps add theirs with useTourChapter.
+  tour?: ChapterId;
+  // In the navy bar, between the process and its buttons.
+  barCenter?: React.ReactNode;
 }
 
 const today = () =>
@@ -26,21 +33,28 @@ const today = () =>
     day: 'numeric',
   });
 
-// Shared frame for every process screen: a slim navy bar with the process
-// and Log out, a white strip with who's signed in and today's date, then the
-// screen's own content and the logo at the bottom.
-const ProcessLayout: React.FC<Props> = ({ title, operator, children }) => {
+// Shared frame for every process screen: a slim navy bar with the process,
+// "?" (tips) and Log out, a white strip with who's signed in and today's
+// date, then the screen's own content and the logo at the bottom.
+const ProcessLayout: React.FC<Props> = ({ title, operator, children, tour, barCenter }) => {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={styles.screen}>
+    <SpotlightProvider operatorId={operator.id} style={styles.screen}>
       <StatusBar barStyle="light-content" backgroundColor={colors.navy} />
+      {tour && <ScreenChapter id={tour} />}
 
       <View style={[styles.bar, { paddingTop: insets.top + 10 }]}>
         <Text style={styles.title} numberOfLines={1}>
           {title}
         </Text>
-        <LogoutButton />
+        {barCenter}
+        <View style={styles.barButtons}>
+          <TourHelpButton />
+          <SpotTarget id="layout.logout">
+            <LogoutButton />
+          </SpotTarget>
+        </View>
       </View>
 
       <View style={styles.strip}>
@@ -60,7 +74,7 @@ const ProcessLayout: React.FC<Props> = ({ title, operator, children }) => {
           resizeMode="contain"
         />
       </View>
-    </View>
+    </SpotlightProvider>
   );
 };
 
@@ -81,9 +95,15 @@ const styles = StyleSheet.create({
   title: {
     flexShrink: 1,
     color: colors.surface,
-    fontSize: 24,
-    fontWeight: '800',
+    fontSize: 25,
     letterSpacing: 0.3,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+  },
+  barButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   strip: {
     flexDirection: 'row',
@@ -97,12 +117,15 @@ const styles = StyleSheet.create({
   },
   stripText: {
     flexShrink: 1,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.muted,
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   stripName: {
-    fontWeight: '700',
     color: colors.text,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   content: {
     flex: 1,

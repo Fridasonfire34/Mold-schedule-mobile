@@ -6,7 +6,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 
 import { clearSession } from '../session';
 import { RootStackParamList } from '../navigation/types';
-import { colors } from '../theme';
+import { colors, fonts } from '../theme';
 
 // Sits in the navy header. Asks first: on a shared phone, an accidental tap
 // would make the next person wait for whoever was signed in to come back
@@ -29,18 +29,30 @@ const LogoutButton: React.FC = () => {
     ]);
   };
 
-  return (
-    <Pressable
-      onPress={confirm}
-      accessibilityRole="button"
-      hitSlop={8}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-    >
-      <Icon name="log-out-outline" size={18} color={colors.surface} />
-      <Text style={styles.text}>Log out</Text>
-    </Pressable>
-  );
+  return <BarButton icon="log-out-outline" label="Log out" onPress={confirm} />;
 };
+
+// A pill on the navy header. highlight: solid amber, to stand out on it.
+export const BarButton: React.FC<{
+  icon: string;
+  label: string;
+  onPress: () => void;
+  highlight?: boolean;
+}> = ({ icon, label, onPress, highlight = false }) => (
+  <Pressable
+    onPress={onPress}
+    accessibilityRole="button"
+    hitSlop={8}
+    style={({ pressed }) => [
+      styles.button,
+      highlight && styles.highlight,
+      pressed && (highlight ? styles.highlightPressed : styles.pressed),
+    ]}
+  >
+    <Icon name={icon} size={18} color={highlight ? '#ffffff' : colors.surface} />
+    <Text style={[styles.text, highlight && styles.highlightText]}>{label}</Text>
+  </Pressable>
+);
 
 const styles = StyleSheet.create({
   button: {
@@ -49,19 +61,32 @@ const styles = StyleSheet.create({
     gap: 6,
     height: 40,
     paddingHorizontal: 14,
-    borderRadius: 20,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.5)',
+    borderColor: 'rgb(255, 255, 255)',
     backgroundColor: colors.navy,
     overflow: 'hidden',
   },
   pressed: {
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    backgroundColor: 'rgba(255, 255, 255, 0.69)',
+  },
+  highlight: {
+    backgroundColor: '#ff9d00',
+    borderColor: '#ff9d00',
+  },
+  highlightPressed: {
+    backgroundColor: '#fd5000',
+  },
+  highlightText: {
+    color: '#ffffff',
+    fontFamily: fonts.regular,
+    fontWeight: '400',
   },
   text: {
-    fontSize: 14,
+    fontSize: 15,
+    color: '#ffffff',
+    fontFamily: fonts.bold,
     fontWeight: '700',
-    color: colors.surface,
   },
 });
 
